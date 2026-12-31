@@ -1,17 +1,18 @@
 //! SX127x Register Definitions
 //!
-//! Copyright 2019 Ryan Kurte
+//! Copyright 2019-2026 Ryan Kurte
 
 #[derive(Copy, Clone, PartialEq, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Register {
     Common(Common),
     Fsk(Fsk),
     LoRa(LoRa),
 }
 
-impl Into<u8> for Register {
-    fn into(self) -> u8 {
-        match self {
+impl From<Register> for u8 {
+    fn from(val: Register) -> Self {
+        match val {
             Register::Common(c) => c as u8,
             Register::Fsk(f) => f as u8,
             Register::LoRa(l) => l as u8,
@@ -19,21 +20,21 @@ impl Into<u8> for Register {
     }
 }
 
-impl Into<u8> for Common {
-    fn into(self) -> u8 {
-        self as u8
+impl From<Common> for u8 {
+    fn from(val: Common) -> Self {
+        val as u8
     }
 }
 
-impl Into<u8> for LoRa {
-    fn into(self) -> u8 {
-        self as u8
+impl From<LoRa> for u8 {
+    fn from(val: LoRa) -> Self {
+        val as u8
     }
 }
 
-impl Into<u8> for Fsk {
-    fn into(self) -> u8 {
-        self as u8
+impl From<Fsk> for u8 {
+    fn from(val: Fsk) -> Self {
+        val as u8
     }
 }
 
@@ -56,6 +57,7 @@ impl From<Fsk> for Register {
 }
 
 #[derive(Copy, Clone, PartialEq, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Common {
     FIFO = 0x00,
     // Common settings
@@ -88,6 +90,7 @@ pub enum Common {
 }
 
 #[derive(Copy, Clone, PartialEq, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum LoRa {
     // LoRa registers
     FIFOADDRPTR = 0x0D,
@@ -132,6 +135,7 @@ pub enum LoRa {
 }
 
 #[derive(Copy, Clone, PartialEq, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Fsk {
     BITRATEMSB = 0x02,
     BITRATELSB = 0x03,

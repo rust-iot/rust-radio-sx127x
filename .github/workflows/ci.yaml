@@ -1,0 +1,155 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clippy:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@v7
+    - name: Install Rust (stable)
+      uses: actions-rust-lang/setup-rust-toolchain@v2
+      with:
+        components: clippy
+        # the action denies warnings by default, the crate is not warning-free yet
+        build-warnings: warn
+    - name: Install libusb
+      run: sudo apt-get update && sudo apt-get install -y libusb-1.0-0-dev
+    - name: Clippy
+      run: cargo clippy
+  format:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@v7
+    - name: Install Rust (stable)
+      uses: actions-rust-lang/setup-rust-toolchain@v2
+      with:
+        components: rustfmt
+        cache: false
+    - name: Check Format
+      run: cargo fmt --all -- --check
+  no-std:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@v7
+    - name: Install Rust (stable)
+      uses: actions-rust-lang/setup-rust-toolchain@v2
+      with:
+        target: thumbv6m-none-eabi
+        build-warnings: warn
+    - name: Build
+      run: cargo build --target thumbv6m-none-eabi --no-default-features
+    - name: Build (defmt)
+      run: cargo build --target thumbv6m-none-eabi --no-default-features --features defmt
+  test:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@v7
+    - name: Install Rust (stable)
+      uses: actions-rust-lang/setup-rust-toolchain@v2
+      with:
+        build-warnings: warn
+    - name: Install libusb
+      run: sudo apt-get update && sudo apt-get install -y libusb-1.0-0-dev
+    - name: Test
+      run: cargo test
+
+  build-util:
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            output: sx127x-util
+            experimental: false
+            args: --features util,driver-pal/hal-cp2130,driver-pal/hal-linux
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+            output: sx127x-util
+            experimental: false
+            args: --features util,driver-pal/hal-cp2130,driver-pal/hal-linux
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            output: sx127x-util
+            experimental: false
+            args: --no-default-features --features util,driver-pal/hal-cp2130
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            output: sx127x-util.exe
+            experimental: true
+            args: --no-default-features --features util,driver-pal/hal-cp2130
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@v7
+    - name: Install Rust (stable)
+      uses: actions-rust-lang/setup-rust-toolchain@v2
+      with:
+        target: ${{ matrix.target }}
+        build-warnings: warn
+
+    - name: Install libusb (brew)
+      if: runner.os == 'macOS'
+      run: brew install libusb
+    - name: Install libusb (apt)
+      if: runner.os == 'Linux'
+      run: sudo apt-get update && sudo apt-get install -y libusb-1.0-0-dev
+    - name: Install libusb (vcpkg)
+      if: runner.os == 'Windows'
+      run: |
+        vcpkg integrate install
+        vcpkg install libusb:x64-windows-static
+        echo "LIBUSB_DIR=C:/vcpkg/installed/x64-windows-static/" | Out-File -FilePath $Env:GITHUB_ENV -Encoding utf-8 -Append
+
+    - name: Build release
+      run: cargo build --target ${{ matrix.target }} --release ${{ matrix.args }}
+    - name: Package utility
+      shell: bash
+      run: |
+        cp target/${{ matrix.target }}/release/${{ matrix.output }} ${{ matrix.output }}-${{ matrix.target }}
+        tar -czvf sx127x-util-${{ matrix.target }}.tgz ${{ matrix.output }}-${{ matrix.target }}
+    - name: Upload utility artifacts
+      uses: actions/upload-artifact@v7
+      with:
+        name: sx127x-util-${{ matrix.target }}
+        path: sx127x-util-${{ matrix.target }}.tgz
+
+  release:
+    name: Create release
+    runs-on: ubuntu-latest
+    needs: build-util
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+    - name: Download utility artifacts
+      uses: actions/download-artifact@v8
+      with:
+        path: artifacts
+        merge-multiple: true
+    - name: Create release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: >
+        gh release create "$GITHUB_REF_NAME"
+        --repo "$GITHUB_REPOSITORY"
+        --title "Release $GITHUB_REF_NAME"
+        --generate-notes
+        artifacts/*.tgz

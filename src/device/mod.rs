@@ -1,6 +1,6 @@
 //! SX127x general device definitions
 //!
-// Copyright 2018 Ryan Kurte
+// Copyright 2018-2026 Ryan Kurte
 
 #![allow(unused)]
 
@@ -21,7 +21,8 @@ pub const OPMODE_STATE_MASK: u8 = 0b0000_0111;
 
 /// Sx127x radio configuration
 #[derive(Clone, PartialEq, Debug)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))] 
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 pub struct Config {
     /// Device modem configuration
     pub modem: Modem,
@@ -53,20 +54,15 @@ impl Default for Config {
 
 /// LoRa Received packet information
 #[derive(Clone, PartialEq, Debug)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))] 
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[derive(Default)]
 pub struct PacketInfo {
     /// Received Signal Strength Indication
     pub rssi: i16,
     /// Signal to Noise Ratio
     pub snr: Option<i16>,
 }
-
-impl Default for PacketInfo {
-    fn default() -> Self {
-        Self { rssi: 0, snr: None }
-    }
-}
-
 
 impl radio::ReceiveInfo for PacketInfo {
     fn rssi(&self) -> i16 {
@@ -76,7 +72,8 @@ impl radio::ReceiveInfo for PacketInfo {
 
 /// Radio modem configuration contains fields for each modem mode
 #[derive(Clone, PartialEq, Debug)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))] 
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 pub enum Modem {
     /// Modem not configured
     None,
@@ -88,7 +85,8 @@ pub enum Modem {
 
 /// Radio channel configuration contains channel options for each mode
 #[derive(Clone, PartialEq, Debug)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))] 
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 pub enum Channel {
     /// Channel not configured
     None,
@@ -106,6 +104,7 @@ impl Default for Channel {
 
 /// Sx127x radio state enumeration
 #[derive(Copy, Clone, PartialEq, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum State {
     Sleep = 0x00,
     Standby = 0x01,
@@ -132,7 +131,8 @@ impl RadioState for State {
 
 /// Sx127x Power Amplifier (PA) configuration
 #[derive(Clone, PartialEq, Debug)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))] 
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 pub struct PaConfig {
     /// Power amplifier output selection (defaults to PA_BOOST output)
     pub output: PaSelect,
@@ -154,6 +154,7 @@ pub const OPMODE_LF_MASK: u8 = 0b0000_1000;
 
 /// Lora Frequency Mode
 #[derive(Copy, Clone, PartialEq, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum FrequencyMode {
     /// High frequency mode
     Hf = 0x00,
@@ -164,6 +165,7 @@ pub enum FrequencyMode {
 pub const OPMODE_LONGRANGEMODE_MASK: u8 = 0b1000_0000;
 
 #[derive(Copy, Clone, PartialEq, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum LongRangeMode {
     Off = 0x00,
     On = 0x80,
@@ -172,12 +174,14 @@ pub enum LongRangeMode {
 pub const OPMODE_MODULATION_MASK: u8 = 0b0110_0000;
 
 #[derive(Copy, Clone, PartialEq, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum ModulationType {
     Fsk = 0b0000_0000,
     Ook = 0b0010_0000,
 }
 
 #[derive(Copy, Clone, PartialEq, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum ModemMode {
     Standard,
     LoRa,
@@ -185,6 +189,7 @@ pub enum ModemMode {
 
 /// Radio modem configuration contains fields for each modem mode
 #[derive(Clone, PartialEq, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Interrupts {
     /// LoRa mode interrupts
     LoRa(self::lora::Irq),
@@ -244,7 +249,7 @@ pub struct TxConfig {
 }
 
 /// Device frequency step
-pub const FREQ_STEP: f32 = 61.03515625;
+pub const FREQ_STEP: f32 = 61.035_156;
 
 pub const RX_BUFFER_SIZE: u32 = 256;
 
@@ -296,7 +301,8 @@ pub const PASELECT_PA_BOOST: u8 = 0b1000_0000;
 
 /// Select the power amplifier output configuration
 #[derive(Copy, Clone, PartialEq, Debug)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))] 
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 pub enum PaSelect {
     /// RFO pin, output power limited to +14dBm
     /// with specified maximum output value, defaults to 0x04 for 14dBm output
@@ -315,3 +321,18 @@ pub const OUTPUTPOWER_MASK: u8 = 0b0000_1111;
 pub const PADAC_MASK: u8 = 0b0000_0111;
 pub const PADAC_20DBM_ON: u8 = 0x07;
 pub const PADAC_20DBM_OFF: u8 = 0x04;
+
+// bitflags types can't derive defmt::Format, so format the raw bits
+#[cfg(feature = "defmt")]
+macro_rules! impl_defmt_bits {
+    ($($t:ty),*) => {$(
+        impl defmt::Format for $t {
+            fn format(&self, f: defmt::Formatter) {
+                defmt::write!(f, "{}({=?})", stringify!($t), self.bits())
+            }
+        }
+    )*};
+}
+
+#[cfg(feature = "defmt")]
+impl_defmt_bits!(lora::Irq, lora::ModemStatus, fsk::Irq1, fsk::Irq2);

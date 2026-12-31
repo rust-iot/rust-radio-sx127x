@@ -2,19 +2,18 @@
 //!
 //! This module implements FSK and OOK radio functionality for the Sx127x series devices
 //!
-//! Copyright 2019 Ryan Kurte
-
+//! Copyright 2019-2026 Ryan Kurte
 
 use radio::State as _;
 
-use log::{trace, debug};
+use crate::log::{debug, trace};
 
 use crate::{Error, Mode, Sx127x};
 
 use crate::base;
 use crate::device::fsk::*;
 use crate::device::fsk::{Irq1, Irq2};
-use crate::device::{self, regs, Channel, Modem, ModemMode, PacketInfo, State};
+use crate::device::{self, Channel, Modem, ModemMode, PacketInfo, State, regs};
 
 /// Marker struct for FSK/OOK operating mode
 pub struct FskOokMode();
@@ -83,10 +82,9 @@ where
         self.write_reg(regs::Fsk::PREAMBLELSB, config.preamble as u8)?;
 
         // Configure preamble detector
-        self.write_reg(regs::Fsk::PREAMBLEDETECT, 
-            PreambleDetect::On as u8 |
-            PreambleDetectSize::Ps2 as u8 | 
-            PREAMBLE_DETECTOR_TOL
+        self.write_reg(
+            regs::Fsk::PREAMBLEDETECT,
+            PreambleDetect::On as u8 | PreambleDetectSize::Ps2 as u8 | PREAMBLE_DETECTOR_TOL,
         )?;
 
         // Configure TXStart
@@ -97,7 +95,7 @@ where
 
         self.mode = Mode::FskOok;
         self.config.modem = Modem::FskOok(config.clone());
-        self.config.channel = Channel::FskOok(channel.clone());
+        self.config.channel = Channel::FskOok(*channel);
 
         Ok(())
     }
@@ -119,16 +117,17 @@ where
         let irq1 = Irq1::from_bits(reg).unwrap();
 
         if clear {
-            self.write_reg(regs::Fsk::IRQFLAGS1, 
-                (irq1 & (Irq1::RSSI | Irq1::PREAMBLED_DETECT)).bits())?;
+            self.write_reg(
+                regs::Fsk::IRQFLAGS1,
+                (irq1 & (Irq1::RSSI | Irq1::PREAMBLED_DETECT)).bits(),
+            )?;
         }
 
         let reg = self.read_reg(regs::Fsk::IRQFLAGS2)?;
         let irq2 = Irq2::from_bits(reg).unwrap();
 
         if clear {
-            self.write_reg(regs::Fsk::IRQFLAGS2, 
-                (irq2 & (Irq2::LOW_BAT)).bits())?;
+            self.write_reg(regs::Fsk::IRQFLAGS2, (irq2 & (Irq2::LOW_BAT)).bits())?;
         }
 
         Ok((irq1, irq2))
@@ -146,12 +145,11 @@ where
         // f32::round
         let round = |x: f32| -> u32 {
             let integer = x as u32;
-                if (x - (integer as f32)) < 0.5 {
-                   integer
-                }
-                else {
-                   integer + 1
-                }
+            if (x - (integer as f32)) < 0.5 {
+                integer
+            } else {
+                integer + 1
+            }
         };
 
         // Calculate channel configuration
@@ -209,11 +207,7 @@ where
         trace!("Check transmit IRQ1: {:?} IRQ2: {:?}", i1, i2);
 
         // Check for completion
-        if i2.contains(Irq2::PACKET_SENT) {
-            return Ok(true);
-        }
-
-        Ok(false)
+        Ok(i2.contains(Irq2::PACKET_SENT))
     }
 
     pub(crate) fn fsk_start_receive(&mut self) -> Result<(), Error<<Hal as base::Hal>::Error>> {
@@ -288,7 +282,6 @@ where
         &mut self,
         data: &mut [u8],
     ) -> Result<(usize, PacketInfo), Error<<Hal as base::Hal>::Error>> {
-
         let mut len = [0u8; 1];
         // Read the length byte from the FIFO
         self.hal.read_buff(&mut len)?;
@@ -302,12 +295,12 @@ where
         self.hal.read_buff(&mut data[..len])?;
 
         // Read the RSSI
-        let info = PacketInfo{
+        let info = PacketInfo {
             rssi: self.fsk_poll_rssi()?,
             snr: None,
         };
 
-        debug!("Received data: {:?} info: {:?}", &data[0..len], &info);
+        debug!("Received data: {:?} info: {:?}", &data[0..len], info);
 
         Ok((len, info))
     }
