@@ -1,19 +1,31 @@
 //! Sx127x Integration testing
 //!
-//! Copyright 2019 Ryan Kurte
+//! Copyright 2019-2026 Ryan Kurte
 
 use std::collections::HashMap;
 use std::thread;
 use std::time::Duration;
 
-extern crate driver_pal;
-use driver_pal::utils::{load_config, DeviceConfig};
+use driver_pal::hal::{DeviceConfig, HalDelay, HalInst};
 
-extern crate radio_sx127x;
 use radio_sx127x::prelude::*;
 
-extern crate radio;
 use radio::{Receive, Transmit};
+
+fn load_radio(device_config: &DeviceConfig) -> impl Receive<Info = PacketInfo> + Transmit + use<> {
+    let HalInst { base: _, spi, pins } =
+        HalInst::load(device_config).expect("error connecting to HAL");
+
+    Sx127x::spi(
+        spi,
+        pins.busy,
+        pins.ready,
+        pins.reset,
+        HalDelay {},
+        &Config::default(),
+    )
+    .expect("error creating radio")
+}
 
 #[test]
 #[ignore]
@@ -27,15 +39,15 @@ fn integration() {
     println!("Using configuration file: {}", config_file);
 
     // Load configurations from file
-    let configs = load_config::<HashMap<String, DeviceConfig>>(&config_file);
+    let config_data = std::fs::read_to_string(&config_file).expect("error reading test config");
+    let configs: HashMap<String, DeviceConfig> =
+        toml::from_str(&config_data).expect("error parsing test config");
 
     let config1 = configs.get("radio-0").expect("Missing radio-0 object");
     let config2 = configs.get("radio-1").expect("Missing radio-1 object");
 
-    let (w1, w2) = (config1.load(), config2.load());
-
-    let mut radio1 = Sx127x::new(w1, &Config::default()).expect("error creating radio1");
-    let mut radio2 = Sx127x::new(w2, &Config::default()).expect("error creating radio1");
+    let mut radio1 = load_radio(config1);
+    let mut radio2 = load_radio(config2);
 
     println!("Testing send/receive");
 
@@ -52,7 +64,6 @@ fn integration() {
     let mut received = false;
     let mut buff = [0u8; 1024];
     let mut n = 0;
-    let mut info = PacketInfo::default();
 
     for _i in 0..10 {
         // Check TX state
@@ -63,7 +74,8 @@ fn integration() {
 
         // Check RX state
         if radio1.check_receive(false).unwrap() {
-            n = radio1.get_received(&mut info, &mut buff).unwrap();
+            let (len, info) = radio1.get_received(&mut buff).unwrap();
+            n = len;
             received = true;
             println!("RX complete ({:?} {:?})", info, &buff[..n]);
         }
